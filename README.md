@@ -1,33 +1,48 @@
 # how
 
-AI-powered Linux terminal assistant. Ask a question in plain language, get a short answer with the right shell command, optionally run it with confirmation, and keep the conversation going with follow-ups.
+**AI-powered Linux terminal assistant** — ask questions in plain language, get distro-aware shell commands, run them with confirmation, and continue the conversation live.
+
+https://github.com/VictorINT/Ollama.sh
 
 ## Demo
 
-Upload your demo video to [`docs/demo.mp4`](docs/demo.mp4).
+<video src="docs/demo.mp4" controls width="100%"></video>
 
-Once uploaded, it will be available at:
+[Download demo.mp4](docs/demo.mp4)
 
-https://github.com/VictorINT/Ollama.sh/raw/main/docs/demo.mp4
+## What it does
+
+`how` collects local system context (distro, kernel, shell, package manager, cwd), sends your question to an [Ollama](https://ollama.com/) LLM, and returns a short answer with the right command for **your** machine. You choose whether to run it — with an interactive session for follow-ups.
+
+```bash
+how "how do I check disk space?"
+# → df -h
+# → y to run, a to ask a follow-up, q to quit
+```
 
 ## Features
 
-- One-shot or multi-turn questions: `how "how do I check disk space?"`
-- Interactive sessions — add follow-ups without restarting (`a` to continue)
-- Uses system context (distro, kernel, shell, package manager, cwd)
-- Talks to a remote [Ollama](https://ollama.com/) instance over HTTP
-- Extracts commands from the response and offers to run them (`y/N/a/q`)
+- Natural-language questions in any language (responds in the same language)
+- System-aware answers — `apt` on Debian/Ubuntu/Pop!_OS, not `yum`
+- Interactive sessions with conversation history (`a` for follow-up)
+- Safe command execution with confirmation (`y/N/a/q`)
+- Remote Ollama over HTTP — model runs on a separate machine
 - Fish shell integration via `how --setup-fish`
 
-## Requirements
+## Tech stack
 
-- Linux
-- CMake 3.16+
-- C++17 compiler
-- libcurl (`libcurl4-openssl-dev` on Debian/Ubuntu/Pop!_OS)
-- A running Ollama server (local or on your network)
+| Layer | Technology |
+|-------|------------|
+| Language | C++17 |
+| Build | CMake |
+| HTTP | libcurl |
+| JSON | nlohmann/json |
+| LLM | Ollama API (`/api/chat`) |
+| Default model | `qwen2.5:7b` |
 
-## Build
+## Quick start
+
+**Requirements:** Linux, CMake 3.16+, C++17 compiler, libcurl, a running Ollama server.
 
 ```bash
 sudo apt install build-essential cmake libcurl4-openssl-dev
@@ -37,120 +52,86 @@ cd Ollama.sh
 
 cmake -B build
 cmake --build build
-```
 
-## Install
-
-```bash
+# optional: install system-wide
 sudo cmake --install build
 how --setup-fish
-```
-
-`how --setup-fish` writes a fish function to `~/.config/fish/conf.d/how.fish` pointing at the installed binary.
-
-Restart fish or run:
-
-```fish
-source ~/.config/fish/conf.d/how.fish
 ```
 
 ## Usage
 
 ```bash
-how "cum vad spatiul pe disk?"
-how --no-exec "how to list open ports"
+how "how do I check disk space?"
+how --no-exec "what is systemd?"
 how --context
 how --help
 ```
 
 ### Interactive session
 
-Each `how` run starts a live session. Ollama keeps the full conversation history, so follow-ups understand what you asked before.
-
-**While reviewing commands** — `[y/N/a/q]`:
-
-| Key | Action |
-|-----|--------|
-| `y` | Run the command |
-| `N` | Skip (default) |
-| `a` | Add a follow-up message instead of running/skipping |
-| `q` | Quit the session |
-
-**After commands finish** (or if the answer had no commands) — `[a/q]`:
-
-| Key | Action |
-|-----|--------|
-| `a` | Ask another question in the same session |
-| `q` | Quit |
-
-Example session:
+| When | Keys | Action |
+|------|------|--------|
+| Command prompt | `y` | Run the command |
+| Command prompt | `N` | Skip (default) |
+| Command prompt | `a` | Add a follow-up instead |
+| Command prompt | `q` | Quit |
+| After commands | `a` | Ask another question |
+| After commands | `q` | Quit |
 
 ```text
-$ how "cum vad spatiul pe disk?"
+$ how "how do I check disk space?"
 
-Pentru spațiul pe disk: df -h
+Run: df -h
+  y = run   N = skip   a = add follow-up   q = quit
+  Choice [y/N/a/q]: y
+...
+  a = add follow-up   q = quit
+  Choice [a/q]: a
 
-Run: df -h [y/N/a/q] y
-Filesystem      Size  Used Avail Use% Mounted on
-/dev/nvme0n1p3  460G  337G   99G  78% /
-Exit code: 0
-
-[a]dd follow-up  [q]uit: a
-> si inode usage?
-
-Pentru inode usage: df -i
-
-Run: df -i [y/N/a/q] n
-Skipped.
-
-[a]dd follow-up  [q]uit: q
+Follow-up> what about inode usage?
 ```
-
-Use `--no-exec` to skip command prompts but still get the `[a/q]` follow-up loop.
 
 ### Options
 
 | Flag | Description |
 |------|-------------|
-| `--no-exec` | Show answer only, skip command execution |
+| `--no-exec` | Answer only, no command execution |
 | `--host URL` | Ollama API host |
-| `--model NAME` | Ollama model name |
+| `--model NAME` | Ollama model |
 | `--context` | Print detected system info |
 | `--setup-fish` | Install fish shell integration |
-| `--help` | Show help |
 
 ### Configuration
-
-Defaults are set in code. Override with environment variables or flags:
 
 ```bash
 export OLLAMA_HOST=http://192.168.1.6:11434
 export OLLAMA_MODEL=qwen2.5:7b
-
-how "how do I find large files?"
 ```
 
-Recommended model: `qwen2.5:7b` (good balance of speed and shell command quality).
-
-## How it works
+## Architecture
 
 ```text
 question
-  → collect system context
-  → Ollama /api/chat (with conversation history)
-  → short answer
-  → extract bash code blocks
+  → collect system context (/etc/os-release, uname, PATH, ...)
+  → build system prompt
+  → Ollama POST /api/chat (with conversation history)
+  → parse ```bash``` blocks from response
   → [y/N/a/q] run, skip, follow-up, or quit
-  → [a/q] continue session or exit
   → loop on follow-up
 ```
 
 ## Project structure
 
 ```text
-include/   headers
-src/       implementation
-docs/      demo video and assets
+include/          Public headers
+src/              Implementation
+  context.cpp     System info collector
+  ollama_client.cpp  HTTP client for Ollama API
+  prompt.cpp      System prompt builder
+  parser.cpp      Extract commands from LLM output
+  executor.cpp    Confirm and run commands
+  setup_fish.cpp  Fish shell integration
+docs/demo.mp4     Demo video
 ```
 
 ## License

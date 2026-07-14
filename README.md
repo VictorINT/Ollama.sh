@@ -6,9 +6,9 @@ https://github.com/VictorINT/Ollama.sh
 
 ## Demo
 
-<video src="docs/demo.mp4" controls width="100%"></video>
+![how demo](docs/demo.gif)
 
-[Download demo.mp4](docs/demo.mp4)
+[Watch full video](docs/demo.mp4) · 28s screen recording
 
 ## What it does
 
@@ -131,7 +131,8 @@ src/              Implementation
   parser.cpp      Extract commands from LLM output
   executor.cpp    Confirm and run commands
   setup_fish.cpp  Fish shell integration
-docs/demo.mp4     Demo video
+docs/demo.gif     Demo preview (README)
+docs/demo.mp4     Full demo video
 ```
 
 ## License
